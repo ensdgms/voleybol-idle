@@ -186,7 +186,7 @@ function step(dt){
   if(b.st==='drop'){b.t+=dt*2.2;b.z=40*(1-b.t*b.t);if(b.t>=1){b.st='rest';b.z=0;burst(b.x,b.y,0,'sand',4)}}
   else if(b.st==='toss'){b.t+=dt/1.05;b.z=44*4*b.t*(1-b.t)+6*b.t;b.rot+=dt*5;
    if(b.want&&b.t>=.5)hit(b,true);else if(b.t>=.93){hit(b,false)}}
-  else if(b.st==='fly'){b.t+=dt/b.dur;const t=Math.min(1,b.t);b.x=b.x0+(b.tx-b.x0)*t;b.y=b.y0+(b.ty-b.y0)*t;b.z=b.z0*(1-t)+(b.smash?14:62)*4*t*(1-t)/1;b.rot+=dt*(b.smash?22:10);if(b.blk&&b.t>=b.nt){blocked(b);continue}if(b.t>=1){b.x=b.tx;b.y=b.ty;b.z=0;land(b)}}
+  else if(b.st==='fly'){b.t+=dt/b.dur;const t=Math.min(1,b.t);b.x=b.x0+(b.tx-b.x0)*t;b.y=b.y0+(b.ty-b.y0)*t;b.z=b.z0*(1-t)+(b.smash?Math.max(14,44-b.z0*.7):62)*4*t*(1-t)/1;b.rot+=dt*(b.smash?22:10);if(b.blk&&b.t>=b.nt){blocked(b);continue}if(b.t>=1){b.x=b.tx;b.y=b.ty;b.z=0;land(b)}}
   else if(b.st==='back'){b.t+=dt/b.dur;const t=Math.min(1,b.t);b.x=b.x0+(b.hx-b.x0)*t;b.y=b.y0+(b.hy-b.y0)*t;b.z=Math.abs(Math.sin(t*Math.PI*1.5))*b.h*(1-t*.75);b.rot+=dt*7;if(b.t>=1){b.st='rest';b.z=0;b.x=b.hx;b.y=b.hy;b.own=null}}
  }
  for(const f of foes){f.up=Math.max(0,f.up-dt);if(f.go){const d=Math.hypot(f.go.x-f.x,f.go.y-f.y);f.go.t-=dt;run(f,f.go.x,f.go.y,Math.max(30,d/Math.max(.03,f.go.t)),dt);if(f.go.t<-.25)f.go=null}else run(f,f.bl?clamp(f.hx+Math.sin(time*(.8+S.stage*.03)+f.hx)*(BLOCKERS()>1?26:58),60,196):f.hx+Math.sin(time*.7+f.hx)*14,f.hy,f.bl?70:34,dt);f.arms=f.bl}
@@ -202,13 +202,15 @@ function step(dt){
  shake=Math.max(0,shake-dt*14);
  rateT+=dt;if(rateT>=2){const k=.18;rate+=(gained/rateT-rate)*(rate?k:1);S.auto+=(gainedA/rateT-S.auto)*(S.auto?k:1);gained=gainedA=rateT=0}
 }
+const air=b=>b.st==='back'&&b.y>NET+8&&b.t<.97; // geri dönen top yere inmeden de vurulabilir
 function act(b){ // oyuncunun tıklaması
  if(b.st==='rest'){b.own=null;for(const m of mates)if(m.b===b)m.b=null;toss(b,null);cap.tx=b.x-8;cap.ty=b.y+4;return}
  if(b.st==='toss'&&!b.lock&&b.t>.12){
   if(inWin(b)){cap.x=cap.tx=b.x-8;cap.y=cap.ty=b.y+4;cap.up=.35;b.duo=!!b.who&&mine(b);b.who=null;say(b.x,b.y-b.z-14,b.duo?'PAS + SMAÇ!':'SMAÇ!','#ffe14d',1.25);hit(b,true)}
-  else{b.lock=true;say(b.x,b.y-b.z-12,b.t<.5?'Erken':'Geç','#fff',.85)}}
+  else{cap.x=cap.tx=b.x-8;cap.y=cap.ty=b.y+4;cap.up=.35;b.who=null;hit(b,false)}return}
+ if(air(b)){cap.x=cap.tx=b.x-8;cap.y=cap.ty=b.y+4;cap.up=.35;b.who=null;b.duo=false;b.own=null;say(b.x,b.y-b.z-14,'Havada vurdun!','#ffe14d',1.15);hit(b,true)}
 }
-function pick(x,y){let q=null,bd=19;for(const b of balls){if(b.st!=='rest'&&!(b.st==='toss'&&!b.lock))continue;let d=Math.min(Math.hypot(b.x-x,b.y-b.z-y),b.st==='toss'?Math.hypot(b.x-x,(b.y-y)*.8)+3:99);if(b.st==='toss'&&mine(b))d-=5;if(d<bd){bd=d;q=b}}return q}
+function pick(x,y){let q=null,bd=19;for(const b of balls){if(b.st!=='rest'&&!(b.st==='toss'&&!b.lock)&&!air(b))continue;let d=Math.min(Math.hypot(b.x-x,b.y-b.z-y),b.st==='toss'||b.st==='back'?Math.hypot(b.x-x,(b.y-y)*.8)+3:99);if(b.st==='toss'&&mine(b))d-=5;if(d<bd){bd=d;q=b}}return q}
 function autoPick(){const t=balls.filter(b=>b.st==='toss'&&!b.lock&&mine(b)).sort((a,b)=>b.t-a.t)[0];if(t)return t;return balls.filter(b=>b.st==='rest'&&!b.own).sort((a,b)=>b.k-a.k)[0]}
 
 /* ============ 4. MAĞAZA ============ */
@@ -255,7 +257,7 @@ function hud(){
  put($('money'),'textContent',fmt(S.money));put($('rate'),'textContent','saniyede '+(rate<10?dec(Math.round(rate*10)/10):fmt(rate)));
  put($('us'),'textContent',String(S.us));put($('them'),'textContent',String(S.them));put($('rival'),'textContent',rival()[0]+' (sv\u00a0'+S.stage+')');
  put($('goal'),'textContent','Set '+(S.set+1)+' / '+SETS()+' · Blokçu: '+BLOCKERS());
- let h='';if(S.spikes===0&&S.stage===1){const t=balls.find(b=>b.st==='toss'&&!b.who);h=S.hits===0?'Kumdaki topa tıkla, havaya kalksın':t?(inWin(t)?'ŞİMDİ! Topa tekrar tıkla':'Halka topa değince tekrar tıkla'):S.hits<4?'Top en yüksekteyken tekrar tıklarsan smaç olur':'Tekrar dene: halka sarı olunca tıkla'}
+ let h='';if(S.spikes===0&&S.stage===1){const t=balls.find(b=>b.st==='toss'&&!b.who);h=S.hits===0?'Topa tıkla, havaya kalksın':t?(inWin(t)?'ŞİMDİ! Topa tekrar tıkla':'Halka topa değince tekrar tıkla'):S.hits<4?'Top en yüksekteyken tekrar tıklarsan smaç olur':'Halka sarıyken tıkla: smaç! Dönen topa havadayken de vurabilirsin'}
  else if(S.balls[0]===1&&S.balls[1]===0&&S.money>=12)h='Paran yetti: "Toplar" bölümünden ikinci topu al';
  else if(S.stage===2&&S.set===0&&S.us<8)h='Blokçu smacı durdurur. Önündeyse ikinci kez tıklama, top üstünden aşsın';
  else if(!S.team[0]&&S.money>=200)h='"Takım" bölümünden çaylak al, senin yerine oynasın';
